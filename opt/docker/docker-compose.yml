@@ -1,0 +1,78 @@
+services:
+  ontap-node1:
+    image: ontap-sim-qemu:latest
+    container_name: ontap-node1
+    profiles: ["ontap", "ontap-node1"]
+    restart: unless-stopped
+    stop_grace_period: 5m
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    device_cgroup_rules:
+      - 'c *:* rwm'
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - MKNOD
+    volumes:
+      - /opt/qemu/netappsim/node1:/storage
+    environment:
+      - RAM_SIZE=6144
+      - CPU_CORES=2
+      - CPU_MODEL=host
+      - MAC_PREFIX=52:54:00:10:01
+      - PEER_CLUS_IP=172.30.0.12
+    networks:
+      ontap-ext:
+        ipv4_address: 192.168.1.201
+      ontap-cluster:
+        ipv4_address: 172.30.0.11
+
+  ontap-node2:
+    image: ontap-sim-qemu:latest
+    container_name: ontap-node2
+    profiles: ["ontap", "ontap-node2"]
+    restart: unless-stopped
+    stop_grace_period: 5m
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    device_cgroup_rules:
+      - 'c *:* rwm'
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+      - MKNOD
+    volumes:
+      - /opt/qemu/netappsim/node2:/storage
+    environment:
+      - RAM_SIZE=6144
+      - CPU_CORES=2
+      - CPU_MODEL=host
+      - MAC_PREFIX=52:54:00:10:02
+      - PEER_CLUS_IP=172.30.0.11
+    networks:
+      ontap-ext:
+        ipv4_address: 192.168.1.202
+      ontap-cluster:
+        ipv4_address: 172.30.0.12
+
+networks:
+  ontap-ext:
+    name: ontap-ext
+    driver: macvlan
+    driver_opts:
+      parent: enp0s31f6
+    ipam:
+      config:
+        - subnet: 192.168.1.0/24
+          gateway: 192.168.1.1
+
+  ontap-cluster:
+    name: ontap-cluster
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
