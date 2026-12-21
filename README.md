@@ -82,18 +82,18 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
 
 ### IP Addressing, Ports & MAC Mapping
 
-| Component / Interface | Node 1 (`ontap-node1`) | Node 2 (`ontap-node2`) | Description | 
-| ----- | ----- | ----- | ----- | 
-| **Container External IP (`ontap-ext`)** | `192.168.1.201` | `192.168.1.202` | Exposes noVNC and Serial Telnet on LAN | 
-| **Container Cluster IP (`ontap-cluster`)** | `172.30.0.11` | `172.30.0.12` | Internal bridge IP (`br-clus`) | 
-| **noVNC Web Console** | `http://192.168.1.201:8006` | `http://192.168.1.202:8006` | Browser-based VGA console | 
-| **Serial Console (Telnet)** | `192.168.1.201:2323` | `192.168.1.202:2323` | Raw serial port (used by `stop-ontap.sh`) | 
-| **Port `e0a` MAC (`tap_e0a`)** | `52:54:00:10:01:01` | `52:54:00:10:02:01` | Cluster Interconnect 1 (`169.254.x.x`) | 
-| **Port `e0b` MAC (`tap_e0b`)** | `52:54:00:10:01:02` | `52:54:00:10:02:02` | Cluster Interconnect 2 (`169.254.x.x`) | 
-| **Port `e0c` MAC (`macvtap0`)** | `52:54:00:10:01:03` | `52:54:00:10:02:03` | Node / Cluster Management (`192.168.1.x`) | 
-| **Port `e0d` MAC (`macvtap1`)** | `52:54:00:10:01:04` | `52:54:00:10:02:04` | Data LIFs (NFS / SMB / iSCSI) | 
-| **System Serial Number (`VLOADER>`)** | `4082368-50-7` | `4034389-06-2` | Unique serial required for 2nd node | 
-| **NVRAM System ID (`VLOADER>`)** | `4082368507` | `4034389062` | Unique `sysid` required for 2nd node | 
+| Component / Interface | Node 1 (`ontap-node1`) | Node 2 (`ontap-node2`) | Description |
+| ----- | ----- | ----- | ----- |
+| **Container External IP (`ontap-ext`)** | `192.168.1.201` | `192.168.1.202` | Exposes noVNC and Serial Telnet on LAN |
+| **Container Cluster IP (`ontap-cluster`)** | `172.30.0.11` | `172.30.0.12` | Internal bridge IP (`br-clus`) |
+| **noVNC Web Console** | `http://192.168.1.201:8006` | `http://192.168.1.202:8006` | Browser-based VGA console |
+| **Serial Console (Telnet)** | `192.168.1.201:2323` | `192.168.1.202:2323` | Raw serial port (used by `stop-ontap.sh`) |
+| **Port `e0a` MAC (`tap_e0a`)** | `52:54:00:10:01:01` | `52:54:00:10:02:01` | Cluster Interconnect 1 (`169.254.x.x`) |
+| **Port `e0b` MAC (`tap_e0b`)** | `52:54:00:10:01:02` | `52:54:00:10:02:02` | Cluster Interconnect 2 (`169.254.x.x`) |
+| **Port `e0c` MAC (`macvtap0`)** | `52:54:00:10:01:03` | `52:54:00:10:02:03` | Node / Cluster Management (`192.168.1.x`) |
+| **Port `e0d` MAC (`macvtap1`)** | `52:54:00:10:01:04` | `52:54:00:10:02:04` | Data LIFs (NFS / SMB / iSCSI) |
+| **System Serial Number (`VLOADER>`)** | `4082368-50-7` | `4034389-06-2` | Unique serial required for 2nd node |
+| **NVRAM System ID (`VLOADER>`)** | `4082368507` | `4034389062` | Unique `sysid` required for 2nd node |
 
 ### Directory Structure & Volume Mapping
 
@@ -162,6 +162,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     novnc \
     websockify \
     procps \
+    python3 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY entrypoint.sh /entrypoint.sh
@@ -235,10 +236,10 @@ exec qemu-system-x86_64 \
     -cpu "${CPU_MODEL:-host}" \
     -smp "${CPU_CORES:-2}",cores="${CPU_CORES:-2}" \
     -m "${RAM_SIZE:-6144}" \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk1.qcow2,format=qcow2,if=ide,index=0,media=disk \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk2.qcow2,format=qcow2,if=ide,index=1,media=disk \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk3.qcow2,format=qcow2,if=ide,index=2,media=disk \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk4.qcow2,format=qcow2,if=ide,index=3,media=disk \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk1.qcow2,format=qcow2,if=ide,index=0,media=disk,cache=none \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk2.qcow2,format=qcow2,if=ide,index=1,media=disk,cache=none \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk3.qcow2,format=qcow2,if=ide,index=2,media=disk,cache=none \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk4.qcow2,format=qcow2,if=ide,index=3,media=disk,cache=none \
     -netdev tap,id=e0a,ifname=tap_e0a,script=no,downscript=no \
     -device e1000,netdev=e0a,mac="${MAC_PREFIX}:01" \
     -netdev tap,id=e0b,ifname=tap_e0b,script=no,downscript=no \
@@ -254,6 +255,8 @@ exec qemu-system-x86_64 \
 
 ```
 
+> Disks are opened with `cache=none` (O_DIRECT): guest writes go straight to the host filesystem instead of being double-cached in memory — safer for the large `.qcow2` images at a small performance cost.
+
 ### `docker-compose.yml`
 
 Save as `/opt/docker/docker-compose.yml` (**adjust parent interface `enp0s31f6` and subnet `192.168.1.0/24` to match your host LAN**):
@@ -264,7 +267,7 @@ services:
     image: ontap-sim-qemu:latest
     container_name: ontap-node1
     profiles: ["ontap", "ontap-node1"]
-    restart: unless-stopped
+    restart: no
     stop_grace_period: 5m
     devices:
       - /dev/kvm
@@ -282,7 +285,6 @@ services:
       - CPU_CORES=2
       - CPU_MODEL=host
       - MAC_PREFIX=52:54:00:10:01
-      - PEER_CLUS_IP=172.30.0.12
     networks:
       ontap-ext:
         ipv4_address: 192.168.1.201
@@ -293,7 +295,7 @@ services:
     image: ontap-sim-qemu:latest
     container_name: ontap-node2
     profiles: ["ontap", "ontap-node2"]
-    restart: unless-stopped
+    restart: no
     stop_grace_period: 5m
     devices:
       - /dev/kvm
@@ -311,7 +313,6 @@ services:
       - CPU_CORES=2
       - CPU_MODEL=host
       - MAC_PREFIX=52:54:00:10:02
-      - PEER_CLUS_IP=172.30.0.11
     networks:
       ontap-ext:
         ipv4_address: 192.168.1.202
@@ -339,6 +340,14 @@ networks:
 
 
 ```
+
+> **Design notes:**
+>
+> * **Profiles** — each node can be started individually (`ontap-node1` / `ontap-node2`) or the whole cluster at once (`ontap`); all deployment steps below use this.
+> * **`restart: no`** — deliberate: a simulator node must never power itself back on after a host or Docker daemon restart. A graceful halt stays a graceful halt; the cluster comes up only on an explicit `docker compose --profile ontap up -d`.
+> * **Static `172.30.0.11` / `172.30.0.12`** — these are not ONTAP traffic addresses. They give `entrypoint.sh` a deterministic way to identify the container's cluster interconnect interface, which it then moves onto the `br-clus` bridge (the real cluster traffic runs over `e0a`/`e0b` with `169.254.x.x` LIFs).
+> * **`stop_grace_period: 5m`** — how long Docker waits for QEMU to exit on its own before forcing the container down.
+> * **`environment`** — carries only the variables `entrypoint.sh` actually reads: `RAM_SIZE`, `CPU_CORES`, `CPU_MODEL`, `MAC_PREFIX`.
 
 ### `stop-ontap.sh`
 
@@ -451,7 +460,7 @@ if not halted:
 print("\n[OK] ONTAP OS halted cleanly.")
 PYEOF
 
-    cd "$COMPOSE_DIR" && docker compose stop "$CONT"
+    cd "$COMPOSE_DIR" && docker compose --profile ontap stop "$CONT"
     echo "[OK] Container $CONT stopped."
 }
 
@@ -460,15 +469,9 @@ if [ "$TARGET" == "node1" ]; then
 elif [ "$TARGET" == "node2" ]; then
     halt_via_serial "ontap-node2" "local"
 elif [ "$TARGET" == "all" ]; then
-    if docker ps --format '{{.Names}}' | grep -qx "ontap-node1"; then
-        halt_via_serial "ontap-node1" "*"
-        cd "$COMPOSE_DIR" && docker compose --profile ontap stop
-    elif docker ps --format '{{.Names}}' | grep -qx "ontap-node2"; then
-        halt_via_serial "ontap-node2" "*"
-        cd "$COMPOSE_DIR" && docker compose --profile ontap stop
-    else
-        echo "[SKIP] No ONTAP containers are running."
-    fi
+    halt_via_serial "ontap-node1" "local"
+    halt_via_serial "ontap-node2" "local"
+    cd "$COMPOSE_DIR" && docker compose --profile ontap stop
 fi
 
 
@@ -511,14 +514,18 @@ sudo docker build -t ontap-sim-qemu:latest /opt/qemu/netappsim/
 
 The image is based on **`ubuntu:24.04`** and packages only the minimal components required to run the ONTAP Simulator VM inside a container:
 
-| Component | Purpose | 
-| ----- | ----- | 
-| **`qemu-system-x86`** | Provides the `qemu-system-x86_64` hypervisor with KVM acceleration (`/dev/kvm`) to run the ONTAP virtual machine, emulate Intel `e1000` NICs, IDE disks, VNC, and serial console. | 
-| **`iproute2`** | Supplies the `ip` utility used by `entrypoint.sh` to create `macvtap` devices (`e0c`, `e0d`), the Linux kernel bridge (`br-clus`), and `tap` interfaces (`tap_e0a`, `tap_e0b`). | 
-| **`novnc`** | Serves the HTML5 web-based VNC client so you can access each node's VGA console directly from a browser. | 
-| **`websockify`** | Bridges WebSocket traffic from noVNC on port `8006` to QEMU's local VNC server on `127.0.0.1:5900`. | 
-| **`procps`** | Standard process management utilities (`ps`, `pgrep`, etc.) for runtime inspection and container diagnostics. | 
-| **`/entrypoint.sh`** | Custom startup script baked into the image that dynamically configures the container's Layer-2 networking and launches QEMU with the mounted `.qcow2` disks. | 
+| Component | Purpose |
+| ----- | ----- |
+| **`qemu-system-x86`** | Provides the `qemu-system-x86_64` hypervisor with KVM acceleration (`/dev/kvm`) to run the ONTAP virtual machine, emulate Intel `e1000` NICs, IDE disks, VNC, and serial console. |
+| **`iproute2`** | Supplies the `ip` utility used by `entrypoint.sh` to create `macvtap` devices (`e0c`, `e0d`), the Linux kernel bridge (`br-clus`), and `tap` interfaces (`tap_e0a`, `tap_e0b`). |
+| **`novnc`** | Serves the HTML5 web-based VNC client so you can access each node's VGA console directly from a browser. |
+| **`websockify`** | Bridges WebSocket traffic from noVNC on port `8006` to QEMU's local VNC server on `127.0.0.1:5900`. |
+| **`procps`** | Standard process management utilities (`ps`, `pgrep`, etc.) for runtime inspection and container diagnostics. |
+| **`python3`** | Python 3 interpreter used by `stop-ontap.sh` to drive the serial console (`system node halt`) for graceful, NVRAM-safe shutdowns from inside the container. |
+| **`/entrypoint.sh`** | Custom startup script baked into the image that dynamically configures the container's Layer-2 networking and launches QEMU with the mounted `.qcow2` disks. |
+
+> **Why build a custom image instead of using a generic QEMU image (e.g. `qemux/qemu`)?**
+> This solution needs more than a QEMU binary: `iproute2` for the `macvtap`/bridge/tap networking setup, `python3` for the serial-console helper that `stop-ontap.sh` runs inside each node, and `novnc` + `websockify` for the browser console. Baking exactly these into a pinned `ubuntu:24.04` base keeps the image small, the build reproducible, and the container contract explicit — `entrypoint.sh` finds everything it needs, with no runtime package installs and no dependence on a third-party image's entrypoint behaviour.
 
 ### 3. Start & Initialize Node 1
 
@@ -539,16 +546,16 @@ cd /opt/docker && sudo docker compose --profile ontap-node1 up -d
    ```
    setenv console "comconsole,vidconsole"
    boot
-   
-   
+
+
    ```
 
 4. Once ONTAP boots to the `login:` prompt, log in as `admin` (blank password) and run the cluster setup wizard:
 
    ```
    cluster setup
-   
-   
+
+
    ```
 
    * Answer `no` when asked if you want to create a single-node cluster.
@@ -576,16 +583,16 @@ cd /opt/docker && sudo docker compose --profile ontap-node2 up -d
    setenv bootarg.nvram.sysid 4034389062
    setenv console "comconsole,vidconsole"
    boot
-   
-   
+
+
    ```
 
 3. Once Node 2 boots to `login:`, log in as `admin` (blank password) and join the existing cluster using Node 1's cluster interconnect IP (`169.254.1.1`):
 
    ```
    cluster join -clusteripaddr 169.254.1.1 -cluster-admin-user admin
-   
-   
+
+
    ```
 
    *(Alternatively, run `cluster setup` and select `join`).*
@@ -622,18 +629,18 @@ Ensure no external Telnet client (e.g., PuTTY) is connected to port `2323` (QEMU
   sudo /opt/qemu/netappsim/stop-ontap.sh node1
   sudo /opt/qemu/netappsim/stop-ontap.sh node2
 
-    
+
   ```
-  
+
 * **Stop the entire 2-node cluster:**
 
   ```
   sudo /opt/qemu/netappsim/stop-ontap.sh all
 
-    
+
   ```
-  
-The script securely prompts for the ONTAP `admin` password, logs in over local serial port `2323`, executes `system node halt`, waits for VNVRAM flush and `The operating system has halted`, and then safely stops the Docker container.
+
+The script securely prompts for the ONTAP `admin` password, logs in over the node's serial port `2323`, and executes `system node halt`. When stopping the entire cluster (`all`), the nodes are halted **one after another**: each node gets up to 90 seconds to flush VNVRAM and print `The operating system has halted` before its container is stopped and the next node is processed. If a halt does not complete within the timeout, the script aborts immediately — the remaining node and the containers are left untouched, preventing unclean shutdowns.
 
 ### Startup
 
@@ -643,8 +650,8 @@ The nodes can be started in any order:
 
   ```
   cd /opt/docker && sudo docker compose --profile ontap up -d
-  
-  
+
+
   ```
 
 * **Start a single node (`node1` or `node2`):**
@@ -652,8 +659,8 @@ The nodes can be started in any order:
   ```
   cd /opt/docker && sudo docker compose --profile ontap-node1 up -d
   cd /opt/docker && sudo docker compose --profile ontap-node2 up -d
-  
-  
+
+
   ```
 
 ## Verification & Troubleshooting
@@ -667,11 +674,11 @@ The nodes can be started in any order:
   network port show
   network interface show
 
-    
+
   ```
 
 * **Verify Full-Mesh Cluster Interconnect:**
-  Confirm that every cluster LIF can ping all cluster LIFs across both nodes (replace `<cluster-name>` with your actual cluster name; on Node 1 the cluster LIF IPs are in the `169.254.1.x` subnet, and on Node 2 they are in `169.254.2.x` or auto-assigned — adjust to match `network interface show -role cluster`):
+  Confirm that every cluster LIF can ping all cluster LIFs across both nodes (replace `<cluster-name>` with your actual cluster name; on Node 1 the cluster LIF IPs are in the `169.254.1.x` subnet, and on Node 2 they are in the `169.254.2.x` or auto-assigned — adjust to match `network interface show -role cluster`):
 
   ```
   # From Node 1 (or using Node 1's cluster LIFs) to Node 2:
@@ -680,7 +687,7 @@ The nodes can be started in any order:
   network ping -lif <node-name>_clus2 -lif-owner <cluster-name> -destination 169.254.2.1
   network ping -lif <node-name>_clus2 -lif-owner <cluster-name> -destination 169.254.2.2
 
-  
+
   ```
 
 * **`stop-ontap.sh` Times Out Connecting to Port `2323`:**
