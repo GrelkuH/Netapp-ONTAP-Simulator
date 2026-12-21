@@ -56,10 +56,10 @@ exec qemu-system-x86_64 \
     -cpu "${CPU_MODEL:-host}" \
     -smp "${CPU_CORES:-2}",cores="${CPU_CORES:-2}" \
     -m "${RAM_SIZE:-6144}" \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk1.qcow2,format=qcow2,if=ide,index=0,media=disk \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk2.qcow2,format=qcow2,if=ide,index=1,media=disk \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk3.qcow2,format=qcow2,if=ide,index=2,media=disk \
-    -drive file=/storage/vsim-NetAppDOT-simulate-disk4.qcow2,format=qcow2,if=ide,index=3,media=disk \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk1.qcow2,format=qcow2,if=ide,index=0,media=disk,cache=none \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk2.qcow2,format=qcow2,if=ide,index=1,media=disk,cache=none \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk3.qcow2,format=qcow2,if=ide,index=2,media=disk,cache=none \
+    -drive file=/storage/vsim-NetAppDOT-simulate-disk4.qcow2,format=qcow2,if=ide,index=3,media=disk,cache=none \
     -netdev tap,id=e0a,ifname=tap_e0a,script=no,downscript=no \
     -device e1000,netdev=e0a,mac="${MAC_PREFIX}:01" \
     -netdev tap,id=e0b,ifname=tap_e0b,script=no,downscript=no \
