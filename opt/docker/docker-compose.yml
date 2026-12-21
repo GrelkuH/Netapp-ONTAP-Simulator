@@ -3,7 +3,7 @@ services:
     image: ontap-sim-qemu:latest
     container_name: ontap-node1
     profiles: ["ontap", "ontap-node1"]
-    restart: unless-stopped
+    restart: no
     stop_grace_period: 5m
     devices:
       - /dev/kvm
@@ -21,7 +21,6 @@ services:
       - CPU_CORES=2
       - CPU_MODEL=host
       - MAC_PREFIX=52:54:00:10:01
-      - PEER_CLUS_IP=172.30.0.12
     networks:
       ontap-ext:
         ipv4_address: 192.168.1.201
@@ -32,7 +31,7 @@ services:
     image: ontap-sim-qemu:latest
     container_name: ontap-node2
     profiles: ["ontap", "ontap-node2"]
-    restart: unless-stopped
+    restart: no
     stop_grace_period: 5m
     devices:
       - /dev/kvm
@@ -50,7 +49,6 @@ services:
       - CPU_CORES=2
       - CPU_MODEL=host
       - MAC_PREFIX=52:54:00:10:02
-      - PEER_CLUS_IP=172.30.0.11
     networks:
       ontap-ext:
         ipv4_address: 192.168.1.202
