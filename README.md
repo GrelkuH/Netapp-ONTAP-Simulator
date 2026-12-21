@@ -657,8 +657,6 @@ The nodes can be started in any order:
 
   ```
   cluster show
-  cluster ha show
-  storage failover show
   system node show
   network port show
   network interface show
