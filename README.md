@@ -1,3 +1,5 @@
+<!-- {% raw %} -->
+
 # NetApp ONTAP 9.16.1 Simulator on Docker (KVM/QEMU)
 
 > **Disclaimer & Legal Notice**
@@ -610,23 +612,23 @@ sudo cp /opt/qemu/netappsim/node1/vsim-NetAppDOT-simulate-disk*.qcow2 /opt/qemu/
 
 Ensure no external Telnet client (e.g., PuTTY) is connected to port `2323` (QEMU allows only one active connection per serial socket), then run:
 
-* **Stop the entire 2-node cluster:**
-
-  ```
-  sudo /opt/qemu/netappsim/stop-ontap.sh all
-  
-  
-  ```
-
 * **Stop a single node (`node1` or `node2`):**
 
   ```
   sudo /opt/qemu/netappsim/stop-ontap.sh node1
   sudo /opt/qemu/netappsim/stop-ontap.sh node2
-  
-  
-  ```
 
+    
+  ```
+  
+* **Stop the entire 2-node cluster:**
+
+  ```
+  sudo /opt/qemu/netappsim/stop-ontap.sh all
+
+    
+  ```
+  
 The script securely prompts for the ONTAP `admin` password, logs in over local serial port `2323`, executes `system node halt`, waits for VNVRAM flush and `The operating system has halted`, and then safely stops the Docker container.
 
 ### Startup
@@ -660,19 +662,21 @@ The nodes can be started in any order:
   system node show
   network port show
   network interface show
-  
-  
+
+    
   ```
 
 * **Verify Full-Mesh Cluster Interconnect:**
-  Confirm that every cluster LIF can ping all cluster LIFs across both nodes (replace `<cluster-name>` with your actual cluster name; on Node 1 the cluster LIF IPs are in the `169.254.1.x` subnet, and on Node 2 they are in `169.254.2.x` or auto-assigned — adjust to match `network interface show`):
+  Confirm that every cluster LIF can ping all cluster LIFs across both nodes (replace `<cluster-name>` with your actual cluster name; on Node 1 the cluster LIF IPs are in the `169.254.1.x` subnet, and on Node 2 they are in `169.254.2.x` or auto-assigned — adjust to match `network interface show -role cluster`):
 
   ```
   # From Node 1 (or using Node 1's cluster LIFs) to Node 2:
-  network ping -lif clus1 -lif-owner <cluster-name> -destination 169.254.2.1
-  network ping -lif clus1 -lif-owner <cluster-name> -destination 169.254.2.2
-  network ping -lif clus2 -lif-owner <cluster-name> -destination 169.254.2.1
-  network ping -lif clus2 -lif-owner <cluster-name> -destination 169.254.2.2
+  network ping -lif <node-name>_clus1 -lif-owner <cluster-name> -destination 169.254.2.1
+  network ping -lif <node-name>_clus1 -lif-owner <cluster-name> -destination 169.254.2.2
+  network ping -lif <node-name>_clus2 -lif-owner <cluster-name> -destination 169.254.2.1
+  network ping -lif <node-name>_clus2 -lif-owner <cluster-name> -destination 169.254.2.2
+
+  
   ```
 
 * **`stop-ontap.sh` Times Out Connecting to Port `2323`:**
@@ -688,3 +692,5 @@ The nodes can be started in any order:
 * **Disk / RDB Corruption After an Unplanned Shutdown:**
 
   * If a container is stopped abruptly (e.g., host power loss or accidental `docker compose stop/down`) and the disk structure or RDB becomes corrupted, rebuild the `.qcow2` disks from the source `.vmdk` files using the [Fast Disk Reset Procedure](#5-fast-disk-reset--rebuild-procedure) rather than wiping and reinitializing via the `Ctrl+C` Boot Menu — reconverting the `.vmdk` images is significantly faster and guarantees a clean factory state.
+
+<!-- {% endraw %} -->
