@@ -104,7 +104,7 @@ if not halted:
 print("\n[OK] ONTAP OS halted cleanly.")
 PYEOF
 
-    cd "$COMPOSE_DIR" && docker compose stop "$CONT"
+    cd "$COMPOSE_DIR" && docker compose --profile ontap stop "$CONT"
     echo "[OK] Container $CONT stopped."
 }
 
@@ -113,14 +113,8 @@ if [ "$TARGET" == "node1" ]; then
 elif [ "$TARGET" == "node2" ]; then
     halt_via_serial "ontap-node2" "local"
 elif [ "$TARGET" == "all" ]; then
-    if docker ps --format '{{.Names}}' | grep -qx "ontap-node1"; then
-        halt_via_serial "ontap-node1" "*"
-        cd "$COMPOSE_DIR" && docker compose --profile ontap stop
-    elif docker ps --format '{{.Names}}' | grep -qx "ontap-node2"; then
-        halt_via_serial "ontap-node2" "*"
-        cd "$COMPOSE_DIR" && docker compose --profile ontap stop
-    else
-        echo "[SKIP] No ONTAP containers are running."
-    fi
+    halt_via_serial "ontap-node1" "local"
+    halt_via_serial "ontap-node2" "local"
+    cd "$COMPOSE_DIR" && docker compose --profile ontap stop
 fi
 
