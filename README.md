@@ -2,9 +2,13 @@
 
 # NetApp ONTAP 9.16.1 Simulator on Docker (KVM/QEMU)
 
-> **Disclaimer & Legal Notice**
->
 > This repository contains infrastructure-as-code scripts and Docker configurations for running the **NetApp ONTAP Simulator** inside Docker containers using KVM/QEMU.
+
+
+> **GitHub Repository:** [View Source Code & Scripts on GitHub (GrelkuH/Netapp-ONTAP-Simulator)](https://github.com/GrelkuH/Netapp-ONTAP-Simulator)
+>
+
+> **Disclaimer & Legal Notice**
 >
 > **NetApp ONTAP** and **NetApp ONTAP Simulate** are proprietary software and trademarks of NetApp, Inc. **This repository does not include any NetApp software, `.ova` archives, license files, or `.vmdk` disk images.** You must have a valid NetApp Support account to download the official ONTAP Simulator files directly from the [NetApp Support Site](https://mysupport.netapp.com/). This project is intended strictly for educational, lab, and testing purposes.
 
