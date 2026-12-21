@@ -68,7 +68,7 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
 
 2. **Management & Data Networks (`e0c`, `e0d`) — Direct L2 `macvtap` Bridge:**
 
-   * Connected to a Docker `macvlan` network (`ontap-ext`, `192.168.1.0/24`) bound to the host's physical interface (`enp0s31f6`).
+   * Connected to a Docker `macvlan` network (`ontap-ext`, `192.168.1.0/24`) bound to the host's physical interface (`enp0s31f6` **in my case — replace with yours**).
 
    * Inside each container, `entrypoint.sh` creates two `macvtap` devices (`macvtap0` -> `/dev/tap0` for `e0c`, and `macvtap1` -> `/dev/tap1` for `e0d`) in `bridge` mode.
 
@@ -252,7 +252,7 @@ exec qemu-system-x86_64 \
 
 ### `docker-compose.yml`
 
-Save as `/opt/docker/docker-compose.yml` (adjust parent interface `enp0s31f6` and subnet `192.168.1.0/24` to match your host LAN):
+Save as `/opt/docker/docker-compose.yml` (**adjust parent interface `enp0s31f6` and subnet `192.168.1.0/24` to match your host LAN**):
 
 ```
 services:
