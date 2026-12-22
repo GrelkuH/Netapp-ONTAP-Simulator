@@ -175,7 +175,7 @@ ENTRYPOINT ["/entrypoint.sh"]
 
 ### `entrypoint.sh`
 
-Save as `/opt/qemu/netappsim/entrypoint.sh` (`chmod +x`):
+Save as `/opt/qemu/netappsim/entrypoint.sh` (**`chmod +x`**):
 
 ```
 #!/bin/bash
@@ -619,7 +619,7 @@ sudo cp /opt/qemu/netappsim/node1/vsim-NetAppDOT-simulate-disk*.qcow2 /opt/qemu/
 
 > **Critical Warning — Emulated NVRAM:** In the NetApp ONTAP Simulator, NVRAM is emulated in volatile memory and flushed to virtual disks **only** during a clean ONTAP halt. Running `docker compose stop` or `docker compose down` directly on a running node acts like pulling the power cord and will corrupt the Replicated Database (RDB).
 
-### Graceful Shutdown
+### Graceful Shutdown (With `stop-ontap.sh`)
 
 Ensure no external Telnet client (e.g., PuTTY) is connected to port `2323` (QEMU allows only one active connection per serial socket), then run:
 
@@ -641,6 +641,43 @@ Ensure no external Telnet client (e.g., PuTTY) is connected to port `2323` (QEMU
   ```
 
 The script securely prompts for the ONTAP `admin` password, logs in over the node's serial port `2323`, and executes `system node halt`. When stopping the entire cluster (`all`), the nodes are halted **one after another**: each node gets up to 90 seconds to flush VNVRAM and print `The operating system has halted` before its container is stopped and the next node is processed. If a halt does not complete within the timeout, the script aborts immediately — the remaining node and the containers are left untouched, preventing unclean shutdowns.
+
+### Manual Shutdown (Without `stop-ontap.sh`)
+
+`stop-ontap.sh` is only automation around two steps; you can perform them by hand.
+
+1. **Halt ONTAP and wait for the NVRAM flush.** Connect to the node's console — serial `telnet 192.168.1.201 2323` (node1) or `telnet 192.168.1.202 2323` (node2), or noVNC at `http://192.168.1.201:8006` / `http://192.168.1.202:8006` — log in as `admin` (the password set during cluster setup), and run:
+
+   ```text
+   system node halt -node local -inhibit-takeover true -skip-lif-migration-before-shutdown true -ignore-quorum-warnings true
+   ```
+
+   Confirm the `{y|n}` prompt with `y` and wait until the console prints:
+
+   ```text
+   The operating system has halted.
+   ```
+
+   At this point ONTAP has flushed NVRAM to the virtual disks. Use the same command for a single node or for the whole cluster.
+
+2. **Stop the container only after that message.**
+
+   ```bash
+   cd /opt/docker
+   sudo docker compose --profile ontap stop ontap-node1   # or ontap-node2
+   ```
+
+   For the whole cluster, repeat the two steps for `node1` and then `node2`, or halt both nodes first and then run:
+
+   ```bash
+   cd /opt/docker
+   sudo docker compose --profile ontap stop
+   ```
+
+> **Never stop the container before the halt message.** `docker compose stop` or `down` on a running node is a power cut: NVRAM is still in RAM and the RDB can be corrupted. The services use `restart: no`, so a halted node stays halted until you explicitly run `docker compose --profile ontap up -d`.
+
+> **Serial vs. SSH.** You can also use `ssh admin@192.168.1.210` (cluster management) or `ssh admin@192.168.1.211` / `.212` (node management). If the LIF you are connected through is owned by the node you halt, the SSH session dies with it; for a full cluster shutdown, use the per-node serial/noVNC console. QEMU exposes only one Telnet client on port `2323`, so close PuTTY/telnet before running `stop-ontap.sh`. The noVNC console uses VNC, not the serial socket.
+
 
 ### Startup
 
