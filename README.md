@@ -68,7 +68,7 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
 
    * Connected to an isolated Docker bridge network (`ontap-cluster`, `172.30.0.0/24`, `internal: true`).
 
-   * At container startup, `entrypoint.sh` creates a native Linux bridge (`br-clus`), enslaves the container's `ontap-cluster` interface (`eth1`), and attaches two kernel `tap` interfaces (`tap_e0a`, `tap_e0b`).
+   * At container startup, `entrypoint.sh` creates a native Linux bridge (`br-clus`), enslaves the container's `ontap-cluster` interface (usually `eth1`), and attaches two kernel `tap` interfaces (`tap_e0a`, `tap_e0b`).
 
    * This provides a single, true Layer-2 broadcast domain across all four cluster ports (`node1:e0a`, `node1:e0b`, `node2:e0a`, `node2:e0b`), replicating a shared cluster switch without allowing traffic outside the internal Docker network.
 
