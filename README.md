@@ -52,6 +52,8 @@
 
 * [Verification & Troubleshooting](#verification--troubleshooting)
 
+* [Optional: Host Access to Simulator Addresses (macvlan-host)](#optional-host-access-to-simulator-addresses-macvlan-host)
+
 ## Overview
 
 This solution deploys a two-node **NetApp ONTAP 9.16.1** cluster inside lightweight Ubuntu 24.04 Docker containers running hardware-accelerated **QEMU/KVM**. Instead of relying on user-space QEMU network sockets, it uses **native Linux kernel networking primitives** (`macvlan`/`macvtap` for external management/data traffic and a Linux kernel `bridge` + `tap` interfaces for the internal cluster interconnect) to guarantee deterministic Layer-2 behavior, full-mesh cluster discovery, and zero external dependencies.
@@ -72,7 +74,7 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
 
 2. **Management & Data Networks (`e0c`, `e0d`) — Direct L2 `macvtap` Bridge:**
 
-   * Connected to a Docker `macvlan` network (`ontap-ext`, `192.168.1.0/24`) bound to the host's physical interface (`enp0s31f6` **in my case — replace with yours**).
+   * Connected to a Docker `macvlan` network (`ontap-ext`, `192.168.1.0/24`) bound to the host's physical interface (`enp0s31f6` in this example — **replace with yours**).
 
    * Inside each container, `entrypoint.sh` creates two `macvtap` devices (`macvtap0` -> `/dev/tap0` for `e0c`, and `macvtap1` -> `/dev/tap1` for `e0d`) in `bridge` mode.
 
@@ -90,8 +92,11 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
 | **Serial Console (Telnet)** | `192.168.1.201:2323` | `192.168.1.202:2323` | Raw serial port (used by `stop-ontap.sh`) |
 | **Port `e0a` MAC (`tap_e0a`)** | `52:54:00:10:01:01` | `52:54:00:10:02:01` | Cluster Interconnect 1 (`169.254.x.x`) |
 | **Port `e0b` MAC (`tap_e0b`)** | `52:54:00:10:01:02` | `52:54:00:10:02:02` | Cluster Interconnect 2 (`169.254.x.x`) |
-| **Port `e0c` MAC (`macvtap0`)** | `52:54:00:10:01:03` | `52:54:00:10:02:03` | Node / Cluster Management (`192.168.1.x`) |
-| **Port `e0d` MAC (`macvtap1`)** | `52:54:00:10:01:04` | `52:54:00:10:02:04` | Data LIFs (NFS / SMB / iSCSI) |
+| **Port `e0c` MAC (`macvtap0`)** | `52:54:00:10:01:03` | `52:54:00:10:02:03` | Node Management LIFs (`192.168.1.211` / `192.168.1.212`) |
+| **Port `e0d` MAC (`macvtap1`)** | `52:54:00:10:01:04` | `52:54:00:10:02:04` | Cluster Management LIF (`192.168.1.210`) |
+| **Cluster Interconnect LIFs (`e0a`/`e0b`)** | `169.254.1.1`, `169.254.1.2` | `169.254.2.1`, `169.254.2.2` | Link-local LIFs, assigned automatically; `cluster join` uses `169.254.1.1` |
+| **Node Management LIF (`e0c`)** | `192.168.1.211` | `192.168.1.212` | Node management address on the physical LAN |
+| **Cluster Management LIF (`e0d`)** | `192.168.1.210` (home `e0d`) | failover target | SSH `admin@192.168.1.210`; can migrate between nodes |
 | **System Serial Number (`VLOADER>`)** | `4082368-50-7` | `4034389-06-2` | Unique serial required for 2nd node |
 | **NVRAM System ID (`VLOADER>`)** | `4082368507` | `4034389062` | Unique `sysid` required for 2nd node |
 
@@ -100,7 +105,8 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
 ```
 /opt/
 ├── docker/
-│   └── docker-compose.yml                    # Docker Compose service & network definitions
+│   ├── docker-compose.yml                    # Docker Compose service & network definitions
+│   └── docker-compose.macvlan-host.yml       # Optional: macvlan-host override — host access to macvlan/LIF addresses
 ├── iso/                                      # Official NetApp .ova, licenses & extracted .vmdk files
 │   ├── CMode_licenses_9.16.1.txt             # Official simulator license keys
 │   ├── vsim-netapp-DOT9.16.1-cm_nodar.ova
@@ -118,11 +124,14 @@ Each ONTAP Simulator VM exposes four Intel `e1000` virtual NICs mapped directly 
         │   ├── vsim-NetAppDOT-simulate-disk2.qcow2
         │   ├── vsim-NetAppDOT-simulate-disk3.qcow2
         │   └── vsim-NetAppDOT-simulate-disk4.qcow2
-        └── node2/                            # Persistent storage mapped to /storage in ontap-node2
-            ├── vsim-NetAppDOT-simulate-disk1.qcow2
-            ├── vsim-NetAppDOT-simulate-disk2.qcow2
-            ├── vsim-NetAppDOT-simulate-disk3.qcow2
-            └── vsim-NetAppDOT-simulate-disk4.qcow2
+        ├── node2/                            # Persistent storage mapped to /storage in ontap-node2
+        │   ├── vsim-NetAppDOT-simulate-disk1.qcow2
+        │   ├── vsim-NetAppDOT-simulate-disk2.qcow2
+        │   ├── vsim-NetAppDOT-simulate-disk3.qcow2
+        │   └── vsim-NetAppDOT-simulate-disk4.qcow2
+        └── macvlan-host/                     # Optional: macvlan-host helper container (see MACVLAN_HOST.md)
+            ├── Dockerfile                    # Alpine + iproute2 image definition
+            └── macvlan-host.sh               # Creates the macvlan interface & route on the host NIC
 
 
 ```
@@ -740,5 +749,11 @@ The nodes can be started in any order:
 * **Disk / RDB Corruption After an Unplanned Shutdown:**
 
   * If a container is stopped abruptly (e.g., host power loss or accidental `docker compose stop/down`) and the disk structure or RDB becomes corrupted, rebuild the `.qcow2` disks from the source `.vmdk` files using the [Fast Disk Reset Procedure](#5-fast-disk-reset--rebuild-procedure) rather than wiping and reinitializing via the `Ctrl+C` Boot Menu — reconverting the `.vmdk` images is significantly faster and guarantees a clean factory state.
+
+## Optional: Host Access to Simulator Addresses (macvlan-host)
+
+By Linux kernel design, the Docker host cannot reach `macvlan`/`macvtap` addresses (`192.168.1.201`/`.202` and the cluster LIFs `192.168.1.210`–`.212`) on the same physical NIC — they are visible only from other machines on the LAN. The optional **macvlan-host** container fixes this: a stateless `network_mode: host` helper with `NET_ADMIN` that creates a `macvlan` interface on your wired NIC, gives it a spare LAN address and a route to the simulator subnet — so the host (and, via Docker's MASQUERADE, every bridge-network container) gets direct access to `.193`–`.222`. Starting or stopping it never affects the running cluster.
+
+Full guide — files, setup, verification and caveats: [MACVLAN_HOST.md](MACVLAN_HOST.md).
 
 <!-- {% endraw %} -->
